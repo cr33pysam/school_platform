@@ -2,6 +2,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
