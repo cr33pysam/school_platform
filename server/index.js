@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import './db.js';
 import { ensureTeacher } from './auth.js';
 import authRoutes from './routes/auth.js';
+import classesRoutes from './routes/classes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -19,6 +20,7 @@ app.get('/api/ping', (req, res) => {
 });
 
 app.use('/api', authRoutes);
+app.use('/api', classesRoutes);
 
 app.use(express.static(path.join(__dirname, '..', 'client', 'dist')));
 

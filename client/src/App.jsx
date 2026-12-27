@@ -1,28 +1,21 @@
-import { useState } from 'react';
+import { Routes, Route } from 'react-router-dom';
+import Home from './pages/Home.jsx';
+
+function Placeholder() {
+  return <div className="min-h-dvh bg-gray-50 p-6 text-gray-500">Страница в разработке</div>;
+}
 
 function App() {
-  const [result, setResult] = useState(null);
-
-  async function checkServer() {
-    try {
-      const res = await fetch('/api/ping');
-      const data = await res.json();
-      setResult(JSON.stringify(data));
-    } catch (err) {
-      setResult('Ошибка: ' + err.message);
-    }
-  }
-
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center">
-      <h1 className="text-3xl font-bold mb-4">КлассКит</h1>
-      <button
-        className="px-4 py-3 bg-blue-600 text-white rounded-lg text-lg"
-        onClick={checkServer}
-      >
-        Проверить сервер
-      </button>
-      {result && <p className="mt-4 text-gray-700">{result}</p>}
+    <div className="min-h-dvh bg-gray-50">
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/join/:code" element={<Placeholder />} />
+        <Route path="/class/:id" element={<Placeholder />} />
+        <Route path="/roster/:id" element={<Placeholder />} />
+        <Route path="/activity/:id" element={<Placeholder />} />
+        <Route path="/screen/:code" element={<Placeholder />} />
+      </Routes>
     </div>
   );
 }
