@@ -120,6 +120,25 @@ router.post('/activities/:id/open', requireTeacher, (req, res) => {
   res.json({ ok: true });
 });
 
+router.post('/activities/:id/attendance', requireTeacher, (req, res) => {
+  const r = loadAccess(Number(req.params.id), req.user);
+  if (r.error) return res.status(r.code).json({ error: r.error });
+  if (r.activity.status !== 'open') return res.status(400).json({ error: 'Набор не открыт' });
+  const memberIds = Array.isArray(req.body && req.body.memberIds)
+    ? req.body.memberIds.map(Number).filter((n) => !Number.isNaN(n))
+    : [];
+  const valid = new Set(
+    db.prepare('SELECT id FROM members WHERE class_id = ? AND active = 1').all(r.cls.id).map((m) => m.id),
+  );
+  const config = JSON.parse(r.activity.config_json || '{}');
+  const manual = [...new Set(memberIds)].filter((id) => valid.has(id));
+  config.manualParticipants = manual;
+  db.prepare('UPDATE activities SET config_json = ? WHERE id = ?').run(JSON.stringify(config), r.activity.id);
+  const count = manual.length;
+  send(r.cls.id, 'entries:count', { activityId: r.activity.id, count });
+  res.json({ ok: true, count });
+});
+
 router.post('/activities/:id/join', requireStudent, (req, res) => {
   const r = loadAccess(Number(req.params.id), req.user);
   if (r.error) return res.status(r.code).json({ error: r.error });
@@ -166,6 +185,35 @@ router.get('/activities/:id/result', (req, res) => {
   if (r.error) return res.status(r.code).json({ error: r.error });
   const members = getParticipants(r.activity).map((p) => ({ id: p.id, name: p.name }));
   res.json({ result: JSON.parse(r.activity.result_json || 'null'), seed: r.activity.seed, members });
+});
+
+// Public read-only projector route: no auth
+router.get('/screen/:code', (req, res) => {
+  const cls = db.prepare('SELECT * FROM classes WHERE join_code = ?').get(req.params.code);
+  if (!cls) return res.status(404).json({ error: 'Класс не найден' });
+  const row = db
+    .prepare("SELECT * FROM activities WHERE class_id = ? AND status != 'archived' ORDER BY id DESC LIMIT 1")
+    .get(cls.id);
+  let activity = null;
+  if (row) {
+    const members = getParticipants(row).map((p) => ({ id: p.id, name: p.name }));
+    activity = {
+      id: row.id,
+      title: row.title,
+      status: row.status,
+      module_type: row.module_type,
+      result: JSON.parse(row.result_json || 'null'),
+      members,
+    };
+  }
+  const participants = activity ? activity.members.map((m) => m.name) : [];
+  res.json({
+    title: cls.title,
+    joinUrl: '/join/' + cls.join_code,
+    activity,
+    participants,
+    count: participants.length,
+  });
 });
 
 export default router;

@@ -9,6 +9,8 @@ function Activity() {
   const [data, setData] = useState(null);
   const [res, setRes] = useState(null);
   const [config, setConfig] = useState(null);
+  const [members, setMembers] = useState(null);
+  const [checked, setChecked] = useState(null);
   const [error, setError] = useState('');
 
   function load() {
@@ -38,6 +40,18 @@ function Activity() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me]);
 
+  useEffect(() => {
+    if (!data || me?.role !== 'teacher' || data.activity.status !== 'open' || checked) return undefined;
+    api('/api/classes/' + data.activity.class_id + '/members')
+      .then((rows) => {
+        setMembers(rows);
+        const manual = JSON.parse(data.activity.config_json || '{}').manualParticipants;
+        setChecked(new Set((Array.isArray(manual) ? manual : []).map(Number)));
+      })
+      .catch((e) => setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, me, checked]);
+
   const classId = data ? data.activity.class_id : null;
   useClassStream(classId, (type, payload) => {
     if (type === 'entries:count') {
@@ -62,6 +76,26 @@ function Activity() {
     setError('');
     try {
       await api('/api/activities/' + id + '/run');
+      load();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  function toggle(memberId) {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(memberId)) next.delete(memberId);
+      else next.add(memberId);
+      return next;
+    });
+  }
+
+  async function saveAttendance() {
+    if (!checked) return;
+    setError('');
+    try {
+      await api('/api/activities/' + id + '/attendance', { memberIds: [...checked] });
       load();
     } catch (e) {
       setError(e.message);
@@ -127,6 +161,33 @@ function Activity() {
         {activity.status === 'open' && (
           <>
             <div className="bg-white rounded-xl p-4 shadow-sm text-lg">Участников: {data.entriesCount}</div>
+            <div className="bg-white rounded-xl p-4 shadow-sm">
+              <p className="text-lg font-semibold mb-2">Присутствуют</p>
+              {checked === null ? (
+                <p className="text-gray-500">Загрузка…</p>
+              ) : (members || []).length ? (
+                <>
+                  <div className="space-y-1">
+                    {(members || []).map((m) => (
+                      <label key={m.id} className="flex items-center gap-3 min-h-11 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked.has(m.id)}
+                          onChange={() => toggle(m.id)}
+                          className="w-5 h-5 accent-blue-600"
+                        />
+                        <span className="text-lg">{m.display_name}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <button onClick={saveAttendance} className="min-h-[44px] w-full mt-3 bg-blue-600 text-white rounded-lg">
+                    Сохранить присутствие
+                  </button>
+                </>
+              ) : (
+                <p className="text-gray-500">В классе пока нет учеников</p>
+              )}
+            </div>
             <button onClick={runActivity} className="min-h-[44px] w-full bg-blue-600 text-white rounded-lg">
               Запустить
             </button>
