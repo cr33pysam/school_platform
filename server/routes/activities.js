@@ -1,9 +1,45 @@
 import { Router } from 'express';
+import { randomInt } from 'node:crypto';
 import db from '../db.js';
 import { getUser, requireTeacher, requireStudent } from '../auth.js';
 import { send } from '../sse.js';
+import { MODULES } from '../modules/index.js';
 
 const router = Router();
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function randomSeed() {
+  let s = '';
+  for (let i = 0; i < 8; i++) s += CODE_CHARS[randomInt(0, CODE_CHARS.length)];
+  return s;
+}
+
+// Load participants: manual list from config, else members who joined through entries
+function getParticipants(activity) {
+  const config = JSON.parse(activity.config_json || '{}');
+  let rows;
+  if (Array.isArray(config.manualParticipants) && config.manualParticipants.length) {
+    const ids = config.manualParticipants.map(Number).filter((n) => !Number.isNaN(n));
+    if (!ids.length) {
+      rows = [];
+    } else {
+      const ph = ids.map(() => '?').join(',');
+      rows = db
+        .prepare(`SELECT id, display_name, level FROM members WHERE class_id = ? AND active = 1 AND id IN (${ph})`)
+        .all(activity.class_id, ...ids);
+    }
+  } else {
+    rows = db
+      .prepare(
+        `SELECT m.id, m.display_name, m.level
+         FROM members m JOIN entries e ON e.user_id = m.user_id
+         WHERE e.activity_id = ? AND m.class_id = ? AND m.active = 1`,
+      )
+      .all(activity.id, activity.class_id);
+  }
+  return rows.map((m) => ({ id: m.id, name: m.display_name, level: m.level }));
+}
 
 function ownClass(id, userId) {
   return db.prepare('SELECT * FROM classes WHERE id = ? AND owner_id = ?').get(id, userId);
@@ -96,6 +132,40 @@ router.post('/activities/:id/join', requireStudent, (req, res) => {
   const count = db.prepare('SELECT COUNT(*) AS n FROM entries WHERE activity_id = ?').get(r.activity.id).n;
   send(r.cls.id, 'entries:count', { activityId: r.activity.id, count });
   res.json({ ok: true });
+});
+
+router.post('/activities/:id/run', requireTeacher, (req, res) => {
+  const r = loadAccess(Number(req.params.id), req.user);
+  if (r.error) return res.status(r.code).json({ error: r.error });
+  const participants = getParticipants(r.activity);
+  if (!participants.length) return res.status(400).json({ error: 'Нет участников' });
+  const mod = MODULES[r.activity.module_type];
+  if (!mod) return res.status(400).json({ error: 'Модуль не найден' });
+  const seed = randomSeed();
+  const config = JSON.parse(r.activity.config_json || '{}');
+  const result = mod.run({ participants, config, seed });
+  db.prepare(
+    "UPDATE activities SET result_json = ?, seed = ?, module_version = ?, status = 'published', published_at = ? WHERE id = ?",
+  ).run(JSON.stringify(result || {}), seed, mod.version, new Date().toISOString(), r.activity.id);
+  send(r.cls.id, 'result:published', { activityId: r.activity.id, result });
+  res.json({ result, seed });
+});
+
+router.post('/activities/:id/archive', requireTeacher, (req, res) => {
+  const r = loadAccess(Number(req.params.id), req.user);
+  if (r.error) return res.status(r.code).json({ error: r.error });
+  db.prepare("UPDATE activities SET status = 'archived' WHERE id = ?").run(r.activity.id);
+  send(r.cls.id, 'activity:updated', { id: r.activity.id });
+  res.json({ ok: true });
+});
+
+router.get('/activities/:id/result', (req, res) => {
+  const user = getUser(req);
+  if (!user) return res.status(401).json({ error: 'Нужен вход' });
+  const r = loadAccess(Number(req.params.id), user);
+  if (r.error) return res.status(r.code).json({ error: r.error });
+  const members = getParticipants(r.activity).map((p) => ({ id: p.id, name: p.name }));
+  res.json({ result: JSON.parse(r.activity.result_json || 'null'), seed: r.activity.seed, members });
 });
 
 export default router;
