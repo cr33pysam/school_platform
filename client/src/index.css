@@ -1,3 +1,52 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+html,
+body {
+  height: 100%;
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+html {
+  overscroll-behavior: none;
+}
+
+/* bottom tab bar: keep above the home indicator */
+.tab-bar {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* page header: keep below the notch / status bar */
+.app-header {
+  padding-top: env(safe-area-inset-top);
+}
+
+button {
+  min-height: 44px;
+}
+
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+.skeleton {
+  border-radius: 0.5rem;
+  background-color: #e5e7eb;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
