@@ -72,4 +72,54 @@ router.delete('/classes/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+router.get('/classes/:id/members', (req, res) => {
+  const cls = ownClass(Number(req.params.id), req.user.id);
+  if (!cls) return res.status(403).json({ error: 'Нет доступа' });
+  const rows = db
+    .prepare('SELECT id, display_name, user_id, level FROM members WHERE class_id = ? ORDER BY id')
+    .all(cls.id);
+  res.json(rows);
+});
+
+router.post('/classes/:id/members', (req, res) => {
+  const cls = ownClass(Number(req.params.id), req.user.id);
+  if (!cls) return res.status(403).json({ error: 'Нет доступа' });
+  const names = String((req.body && req.body.names) || '')
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const existing = new Set(
+    db.prepare('SELECT display_name FROM members WHERE class_id = ?').all(cls.id).map((r) => r.display_name),
+  );
+  const toAdd = names.filter((n) => !existing.has(n));
+  if (toAdd.length) {
+    const ins = db.prepare('INSERT INTO members (class_id, display_name, user_id, level) VALUES (?, ?, NULL, 2)');
+    const txn = db.transaction((rows) => {
+      for (const n of rows) ins.run(cls.id, n);
+    });
+    txn(toAdd);
+  }
+  res.json({ added: toAdd.length });
+});
+
+router.patch('/members/:id', (req, res) => {
+  const member = db
+    .prepare('SELECT m.id FROM members m JOIN classes c ON c.id = m.class_id WHERE m.id = ? AND c.owner_id = ?')
+    .get(Number(req.params.id), req.user.id);
+  if (!member) return res.status(403).json({ error: 'Нет доступа' });
+  const level = Number(req.body && req.body.level);
+  if (![1, 2, 3].includes(level)) return res.status(400).json({ error: 'Уровень должен быть 1, 2 или 3' });
+  db.prepare('UPDATE members SET level = ? WHERE id = ?').run(level, member.id);
+  res.json(db.prepare('SELECT id, display_name, user_id, level FROM members WHERE id = ?').get(member.id));
+});
+
+router.delete('/members/:id', (req, res) => {
+  const member = db
+    .prepare('SELECT m.id FROM members m JOIN classes c ON c.id = m.class_id WHERE m.id = ? AND c.owner_id = ?')
+    .get(Number(req.params.id), req.user.id);
+  if (!member) return res.status(403).json({ error: 'Нет доступа' });
+  db.prepare('DELETE FROM members WHERE id = ?').run(member.id);
+  res.json({ ok: true });
+});
+
 export default router;
