@@ -3,7 +3,9 @@ import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import './db.js';
-import { ensureTeacher } from './auth.js';
+import db from './db.js';
+import { ensureTeacher, getUser } from './auth.js';
+import { subscribe } from './sse.js';
 import authRoutes from './routes/auth.js';
 import classesRoutes from './routes/classes.js';
 import joinRoutes from './routes/join.js';
@@ -25,6 +27,20 @@ app.use('/api', authRoutes);
 // (registered via router.use) does not intercept /api/join/* requests
 app.use('/api', joinRoutes);
 app.use('/api', classesRoutes);
+
+app.get('/api/class/:id/stream', (req, res) => {
+  const user = getUser(req);
+  if (!user) return res.status(401).json({ error: 'Нужен вход' });
+  const classId = Number(req.params.id);
+  let allowed = false;
+  if (user.role === 'teacher') {
+    allowed = !!db.prepare('SELECT id FROM classes WHERE id = ? AND owner_id = ?').get(classId, user.id);
+  } else if (user.role === 'student') {
+    allowed = !!db.prepare('SELECT id FROM members WHERE class_id = ? AND user_id = ? AND active = 1').get(classId, user.id);
+  }
+  if (!allowed) return res.status(403).json({ error: 'Нет доступа' });
+  subscribe(classId, req, res);
+});
 
 app.use(express.static(path.join(__dirname, '..', 'client', 'dist')));
 

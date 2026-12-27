@@ -1,3 +1,15 @@
+import { useEffect } from 'react';
+
+export function useClassStream(classId, onEvent) {
+  useEffect(() => {
+    const es = new EventSource('/api/class/' + classId);
+    for (const type of ['activity:created', 'activity:updated', 'entries:count', 'result:published']) {
+      es.addEventListener(type, (e) => onEvent(type, JSON.parse(e.data)));
+    }
+    return () => es.close();
+  }, [classId]);
+}
+
 export async function api(path, body) {
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
