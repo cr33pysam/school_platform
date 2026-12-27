@@ -3,6 +3,7 @@ import Home from './pages/Home.jsx';
 import Join from './pages/Join.jsx';
 import Roster from './pages/Roster.jsx';
 import ClassHome from './pages/ClassHome.jsx';
+import Activity from './pages/Activity.jsx';
 
 function Placeholder() {
   return <div className="min-h-dvh bg-gray-50 p-6 text-gray-500">Страница в разработке</div>;
@@ -16,7 +17,7 @@ function App() {
         <Route path="/join/:code" element={<Join />} />
         <Route path="/class/:id" element={<Placeholder />} />
         <Route path="/roster/:id" element={<Roster />} />
-        <Route path="/activity/:id" element={<Placeholder />} />
+        <Route path="/activity/:id" element={<Activity />} />
         <Route path="/screen/:code" element={<Placeholder />} />
       </Routes>
     </div>
