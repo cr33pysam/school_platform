@@ -3,6 +3,8 @@ import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import './db.js';
+import { ensureTeacher } from './auth.js';
+import authRoutes from './routes/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -10,9 +12,13 @@ const app = express();
 app.use(express.json());
 app.use(cookieParser());
 
+ensureTeacher();
+
 app.get('/api/ping', (req, res) => {
   res.json({ ok: true });
 });
+
+app.use('/api', authRoutes);
 
 app.use(express.static(path.join(__dirname, '..', 'client', 'dist')));
 
