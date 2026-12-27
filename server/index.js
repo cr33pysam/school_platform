@@ -6,6 +6,7 @@ import './db.js';
 import { ensureTeacher } from './auth.js';
 import authRoutes from './routes/auth.js';
 import classesRoutes from './routes/classes.js';
+import joinRoutes from './routes/join.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -20,6 +21,9 @@ app.get('/api/ping', (req, res) => {
 });
 
 app.use('/api', authRoutes);
+// join routes are public; mount before classes so its requireTeacher guard
+// (registered via router.use) does not intercept /api/join/* requests
+app.use('/api', joinRoutes);
 app.use('/api', classesRoutes);
 
 app.use(express.static(path.join(__dirname, '..', 'client', 'dist')));

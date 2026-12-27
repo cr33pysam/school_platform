@@ -11,6 +11,7 @@ const LEVELS = [
 function Roster() {
   const { id } = useParams();
   const [members, setMembers] = useState(null);
+  const [locked, setLocked] = useState(null);
   const [names, setNames] = useState('');
   const [error, setError] = useState('');
 
@@ -20,9 +21,29 @@ function Roster() {
       .catch((e) => setError(e.message));
   }
 
+  function loadClass() {
+    api('/api/classes')
+      .then((list) => {
+        const c = list.find((x) => x.id === Number(id));
+        if (c) setLocked(Boolean(c.locked));
+      })
+      .catch((e) => setError(e.message));
+  }
+
   useEffect(() => {
     load();
+    loadClass();
   }, []);
+
+  async function toggleLock() {
+    setError('');
+    try {
+      await apiSend('/api/classes/' + id, 'PATCH', { locked: locked ? 0 : 1 });
+      loadClass();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
 
   async function add() {
     setError('');
@@ -64,6 +85,15 @@ function Roster() {
       </Link>
       <h1 className="text-2xl font-bold mb-4">Ростер</h1>
       {error && <p className="mb-3 text-red-600">{error}</p>}
+      <button
+        onClick={toggleLock}
+        className={
+          'min-h-[44px] px-4 mb-6 rounded-lg ' +
+          (locked ? 'bg-red-500 text-white' : 'bg-gray-200')
+        }
+      >
+        {locked ? 'Вход закрыт' : 'Вход открыт'}
+      </button>
       <textarea
         placeholder="По одному имени в строке"
         value={names}

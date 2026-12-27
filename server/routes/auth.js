@@ -25,6 +25,17 @@ router.post('/logout', (req, res) => {
 router.get('/me', (req, res) => {
   const user = getUser(req);
   if (!user) return res.status(401).json({ error: 'Нужен вход' });
+  if (user.role === 'student') {
+    const member = db
+      .prepare('SELECT id, class_id, display_name FROM members WHERE user_id = ?')
+      .get(user.id);
+    return res.json({
+      role: 'student',
+      classId: member ? member.class_id : null,
+      memberId: member ? member.id : null,
+      name: member ? member.display_name : null,
+    });
+  }
   res.json({ role: user.role });
 });
 

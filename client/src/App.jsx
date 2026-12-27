@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom';
 import Home from './pages/Home.jsx';
+import Join from './pages/Join.jsx';
 import Roster from './pages/Roster.jsx';
 
 function Placeholder() {
@@ -11,7 +12,7 @@ function App() {
     <div className="min-h-dvh bg-gray-50">
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/join/:code" element={<Placeholder />} />
+        <Route path="/join/:code" element={<Join />} />
         <Route path="/class/:id" element={<Placeholder />} />
         <Route path="/roster/:id" element={<Roster />} />
         <Route path="/activity/:id" element={<Placeholder />} />
