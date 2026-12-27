@@ -17,6 +17,24 @@ client: react@18, vite, tailwindcss@3 (tailwind.config.js + postcss).
 NO ORM (raw SQL only), NO Zod, NO UI kits, NO socket.io, NO PWA plugins, NO TypeScript.
 One process: Express serves /api/* and static client/dist.
 
+## ENV
+All config from .env via dotenv (loaded at top of server/index.js as FIRST line: `import 'dotenv/config'`). Never hardcode.
+
+Variables (with defaults):
+| Variable | Default |
+|---|---|
+| `TEACHER_PASSWORD` | required, no default in prod; dev fallback `'admin'` |
+| `DB_PATH` | `'data.db'` |
+| `PORT` | `3000` |
+| `SESSION_DAYS` | `30` |
+| `JOIN_RATE_LIMIT` | `20` per IP per 10 min |
+| `NODE_ENV` | `'development'` |
+
+Rules:
+- `.env` is in `.gitignore`; `.env.example` is committed with placeholder values.
+- In code: `process.env.X ?? defaultValue`. Never throw if optional var missing.
+- `TEACHER_PASSWORD` must be checked at startup: if missing in production, `exit(1)`.
+
 ## FILES
 server/index.js  db.js  schema.sql  auth.js  sse.js
 server/routes/{auth,classes,activities,join}.js

@@ -15,6 +15,10 @@ export function verifySecret(secret, stored) {
 }
 
 export function ensureTeacher() {
+  if (!process.env.TEACHER_PASSWORD && process.env.NODE_ENV === 'production') {
+    console.error('TEACHER_PASSWORD missing');
+    process.exit(1);
+  }
   const existing = db.prepare("SELECT id FROM users WHERE role = 'teacher' LIMIT 1").get();
   if (existing) return existing.id;
   const res = db.prepare('INSERT INTO users (role, pin_hash, created_at) VALUES (?, ?, ?)').run(
@@ -27,9 +31,10 @@ export function ensureTeacher() {
 
 export function createSession(userId, res) {
   const id = randomUUID();
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  const sessionMs = (Number(process.env.SESSION_DAYS) || 30) * 86400000;
+  const expiresAt = new Date(Date.now() + sessionMs).toISOString();
   db.prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)').run(id, userId, expiresAt);
-  res.cookie('sid', id, { httpOnly: true, sameSite: 'lax', maxAge: 2592000000 });
+  res.cookie('sid', id, { httpOnly: true, sameSite: 'lax', maxAge: sessionMs });
   return id;
 }
 

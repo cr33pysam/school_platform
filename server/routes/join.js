@@ -4,10 +4,10 @@ import { hashSecret, verifySecret, createSession } from '../auth.js';
 
 const router = Router();
 
-// In-memory rate limit: max 20 POST per IP per 10 min
+// In-memory rate limit: max N POST per IP per 10 min
 const limits = new Map();
 const WINDOW_MS = 10 * 60 * 1000;
-const MAX_POSTS = 20;
+const MAX_POSTS = Number(process.env.JOIN_RATE_LIMIT) || 20;
 
 function overLimit(req) {
   const ip = req.ip;
