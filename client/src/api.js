@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 
 export function useClassStream(classId, onEvent) {
   useEffect(() => {
-    const es = new EventSource('/api/class/' + classId);
+    if (!classId) return undefined;
+    const es = new EventSource('/api/class/' + classId + '/stream');
     for (const type of ['activity:created', 'activity:updated', 'entries:count', 'result:published']) {
       es.addEventListener(type, (e) => onEvent(type, JSON.parse(e.data)));
     }

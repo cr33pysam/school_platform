@@ -9,6 +9,7 @@ import { subscribe } from './sse.js';
 import authRoutes from './routes/auth.js';
 import classesRoutes from './routes/classes.js';
 import joinRoutes from './routes/join.js';
+import activitiesRoutes from './routes/activities.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -24,8 +25,11 @@ app.get('/api/ping', (req, res) => {
 
 app.use('/api', authRoutes);
 // join routes are public; mount before classes so its requireTeacher guard
-// (registered via router.use) does not intercept /api/join/* requests
+// (registered via router.use) does not intercept /api/join/* requests.
+// activities routes the same: /activities/* and /classes/:id/activities must
+// be handled before the classes router's requireTeacher guard runs
 app.use('/api', joinRoutes);
+app.use('/api', activitiesRoutes);
 app.use('/api', classesRoutes);
 
 app.get('/api/class/:id/stream', (req, res) => {
