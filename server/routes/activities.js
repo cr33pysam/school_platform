@@ -112,7 +112,7 @@ router.get('/activities/:id', (req, res) => {
   res.json({ activity: r.activity, entriesCount: r.entriesCount, myMemberId: r.myMemberId, joinedByMe: r.joinedByMe });
 });
 
-router.post('/activities/:id/open', requireTeacher, (req, res) => {
+router.all('/activities/:id/open', requireTeacher, (req, res) => {
   const r = loadAccess(Number(req.params.id), req.user);
   if (r.error) return res.status(r.code).json({ error: r.error });
   db.prepare("UPDATE activities SET status = 'open' WHERE id = ?").run(r.activity.id);
@@ -153,7 +153,7 @@ router.post('/activities/:id/join', requireStudent, (req, res) => {
   res.json({ ok: true });
 });
 
-router.post('/activities/:id/run', requireTeacher, (req, res) => {
+router.all('/activities/:id/run', requireTeacher, (req, res) => {
   const r = loadAccess(Number(req.params.id), req.user);
   if (r.error) return res.status(r.code).json({ error: r.error });
   const participants = getParticipants(r.activity);
@@ -170,7 +170,7 @@ router.post('/activities/:id/run', requireTeacher, (req, res) => {
   res.json({ result, seed });
 });
 
-router.post('/activities/:id/archive', requireTeacher, (req, res) => {
+router.all('/activities/:id/archive', requireTeacher, (req, res) => {
   const r = loadAccess(Number(req.params.id), req.user);
   if (r.error) return res.status(r.code).json({ error: r.error });
   db.prepare("UPDATE activities SET status = 'archived' WHERE id = ?").run(r.activity.id);
