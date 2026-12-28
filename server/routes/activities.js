@@ -123,10 +123,12 @@ router.all('/activities/:id/open', requireTeacher, (req, res) => {
 router.post('/activities/:id/attendance', requireTeacher, (req, res) => {
   const r = loadAccess(Number(req.params.id), req.user);
   if (r.error) return res.status(r.code).json({ error: r.error });
-  if (r.activity.status !== 'open') return res.status(400).json({ error: 'Набор не открыт' });
-  const memberIds = Array.isArray(req.body && req.body.memberIds)
-    ? req.body.memberIds.map(Number).filter((n) => !Number.isNaN(n))
-    : [];
+  if (r.activity.status !== 'draft' && r.activity.status !== 'open')
+    return res.status(400).json({ error: 'Набор не открыт' });
+  const rawIds = (req.body && req.body.memberIds) || [];
+  if (!Array.isArray(rawIds) || !rawIds.every((x) => typeof x === 'number' && Number.isFinite(x)))
+    return res.status(400).json({ error: 'Укажи список присутствующих' });
+  const memberIds = rawIds.map(Number).filter((n) => !Number.isNaN(n));
   const valid = new Set(
     db.prepare('SELECT id FROM members WHERE class_id = ? AND active = 1').all(r.cls.id).map((m) => m.id),
   );
