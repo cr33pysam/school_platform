@@ -115,6 +115,8 @@ router.get('/activities/:id', (req, res) => {
 router.all('/activities/:id/open', requireTeacher, (req, res) => {
   const r = loadAccess(Number(req.params.id), req.user);
   if (r.error) return res.status(r.code).json({ error: r.error });
+  if (r.activity.status === 'archived' || r.activity.status === 'published')
+    return res.status(400).json({ error: 'Активность в архиве' });
   db.prepare("UPDATE activities SET status = 'open' WHERE id = ?").run(r.activity.id);
   send(r.cls.id, 'activity:updated', { id: r.activity.id });
   res.json({ ok: true });
@@ -158,16 +160,26 @@ router.post('/activities/:id/join', requireStudent, (req, res) => {
 router.all('/activities/:id/run', requireTeacher, (req, res) => {
   const r = loadAccess(Number(req.params.id), req.user);
   if (r.error) return res.status(r.code).json({ error: r.error });
-  const participants = getParticipants(r.activity);
-  if (!participants.length) return res.status(400).json({ error: 'Нет участников' });
   const mod = MODULES[r.activity.module_type];
   if (!mod) return res.status(400).json({ error: 'Модуль не найден' });
+  if (r.activity.status !== 'open' && r.activity.status !== 'published')
+    return res.status(400).json({ error: 'Активность нельзя запустить: Набор не открыт' });
+  const participants = getParticipants(r.activity);
+  if (!participants.length) return res.status(400).json({ error: 'Нет участников' });
   const seed = randomSeed();
   const config = JSON.parse(r.activity.config_json || '{}');
-  const result = mod.run({ participants, config, seed });
+  let result;
+  try {
+    result = mod.run({ participants, config, seed });
+  } catch (e) {
+    return res.status(400).json({ error: String(e.message || e) });
+  }
   db.prepare(
     "UPDATE activities SET result_json = ?, seed = ?, module_version = ?, status = 'published', published_at = ? WHERE id = ?",
   ).run(JSON.stringify(result || {}), seed, mod.version, new Date().toISOString(), r.activity.id);
+  db.prepare(
+    'INSERT INTO activity_result_history (activity_id, result_json, seed, module_version, created_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(r.activity.id, JSON.stringify(result || {}), seed, mod.version, new Date().toISOString());
   send(r.cls.id, 'result:published', { activityId: r.activity.id, result });
   res.json({ result, seed });
 });

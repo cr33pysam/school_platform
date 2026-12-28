@@ -12,8 +12,9 @@ export default {
     const n = participants.length;
     if (n === 0) return { groups: [] };
     const cfg = { ...DEFAULT_CONFIG, ...config };
-    const value = Math.max(1, Math.min(10, cfg.value || 1));
-    const k = Math.max(1, Math.min(n, cfg.mode === 'size' ? Math.ceil(n / value) : value));
+    const value = cfg.value ?? DEFAULT_CONFIG.value;
+    if (value < 2) throw new Error('Минимум 2 группы');
+    const k = Math.max(1, Math.min(n, Math.min(10, cfg.mode === 'size' ? Math.ceil(n / value) : value)));
     const groups = Array.from({ length: k }, () => []);
     if (cfg.balanceBy === 'level') {
       // level 1 (strongest) first, snake deal: 0..k-1, k-1..0, ...
@@ -69,6 +70,7 @@ export default {
         groups[target] = newT;
       }
     }
-    return { groups };
+    const unsatisfied = pairs.some(([a, b]) => groups.some((g) => g.includes(a) && g.includes(b)));
+    return unsatisfied ? { groups, warning: 'Не все ограничения учтены' } : { groups };
   },
 };

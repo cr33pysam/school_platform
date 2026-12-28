@@ -94,7 +94,10 @@ export async function startServer({ teacherPassword = 'test-teach-pass', rateLim
  */
 export function makeClient(base, cookie = '') {
   let jar = {};
-  if (cookie) jar[cookie.split('=')[0]] = cookie;
+  if (cookie) {
+    const i = cookie.indexOf('=');
+    jar[cookie.slice(0, i)] = cookie.slice(i + 1);
+  }
 
   function cookieHeader() {
     return Object.entries(jar).map(([k, v]) => (v === '' ? `${k}=; Max-Age=0` : `${k}=${v}`)).join('; ');

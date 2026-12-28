@@ -88,6 +88,7 @@ router.post('/classes/:id/members', (req, res) => {
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean);
+  if (names.some((n) => n.length > 100)) return res.status(400).json({ error: 'Имя слишком длинное' });
   const existing = new Set(
     db.prepare('SELECT display_name FROM members WHERE class_id = ?').all(cls.id).map((r) => r.display_name),
   );

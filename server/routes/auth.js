@@ -15,12 +15,15 @@ router.post('/login', (req, res) => {
   res.json({ ok: true, role: 'teacher' });
 });
 
-router.post('/logout', (req, res) => {
+const logout = (req, res) => {
   const user = getUser(req);
   if (user) db.prepare('DELETE FROM sessions WHERE id = ?').run(user.session_id);
   res.clearCookie('sid');
   res.json({ ok: true });
-});
+};
+router.post('/logout', logout);
+// GET is supported too: logout can be a plain link/navigation, and tests use it
+router.get('/logout', logout);
 
 router.get('/me', (req, res) => {
   const user = getUser(req);

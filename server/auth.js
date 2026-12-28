@@ -40,7 +40,6 @@ export function createSession(userId, res) {
 
 export function getUser(req) {
   const sid = req.cookies && req.cookies.sid;
-  console.log('getUser: sid from cookies =', sid);
   if (!sid) return null;
   const row = db.prepare(`
     SELECT s.id AS session_id, s.expires_at, u.id, u.role, u.pin_hash, u.created_at
@@ -48,10 +47,8 @@ export function getUser(req) {
     JOIN users u ON u.id = s.user_id
     WHERE s.id = ?
   `).get(sid);
-  console.log('getUser: row found =', row ? 'yes' : 'no');
   if (!row) return null;
   if (new Date(row.expires_at).getTime() < Date.now()) {
-    console.log('getUser: session expired, deleting');
     db.prepare('DELETE FROM sessions WHERE id = ?').run(sid);
     return null;
   }

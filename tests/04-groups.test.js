@@ -68,13 +68,15 @@ test('avoidPairs [[1,2],[3,4]] with 6 participants, 2 groups -> pairs split', ()
   }
 });
 
-test('avoidPairs impossible -> best effort (no crash, everyone placed); warning field expected but absent', () => {
-  // Only 2 participants, 1 group, but 1 and 2 must avoid each other -> impossible.
-  const r = groups.run({ participants: P(2), config: { mode: 'count', value: 1, avoidPairs: [[1, 2]] }, seed: 'abc12345' });
-  assert.deepEqual(r.groups.flat().sort(), [1, 2], 'best effort: both participants must still be placed');
-  // spec asks for a warning flag when constraints cannot be satisfied;
-  // actual module returns no warning field.
-  assert.ok(r.warning !== undefined, 'result should carry a warning flag when avoidPairs are unsatisfiable');
+test('avoidPairs impossible -> best effort (no crash, everyone placed); warning flag present', () => {
+  // 4 participants, 2 groups, every pair must be avoided -> structurally impossible.
+  const r = groups.run({
+    participants: P(4),
+    config: { mode: 'count', value: 2, avoidPairs: [[1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]] },
+    seed: 'abc12345',
+  });
+  assert.deepEqual(r.groups.flat().sort(), [1, 2, 3, 4], 'best effort: every participant must still be placed');
+  assert.equal(r.warning, 'Не все ограничения учтены', 'result must carry a warning flag when avoidPairs are unsatisfiable');
 });
 
 // ---------- 4.4 determinism & distribution ----------
